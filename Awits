@@ -1,0 +1,429 @@
+-- MonstirxyyHub V4 - GOD MODE EDITION | FULL UI + AUTO PLAY FARM + RESET FIX
+-- All features in one main UI - no separate scripts
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local gethui = gethui or function() return playerGui end
+
+-- Settings table (persists across resets)
+getgenv().MonstirxyyHub = getgenv().MonstirxyyHub or {}
+local s = getgenv().MonstirxyyHub
+
+s.SpeedEnabled       = s.SpeedEnabled       or false
+s.StolenSpeedEnabled = s.StolenSpeedEnabled or false
+s.SpinEnabled        = s.SpinEnabled        or false
+s.SpinPush           = s.SpinPush           or false
+s.AutoBat            = s.AutoBat            or false
+s.FlashStepActive    = s.FlashStepActive    or false
+s.AutoPlayFarm       = s.AutoPlayFarm       or false      -- NEW
+s.FlySpeed           = s.FlySpeed           or 80         -- NEW
+s.BasePosition       = s.BasePosition       or nil        -- NEW - saved Vector3
+
+s.BaseSpeed          = s.BaseSpeed          or 100
+s.StolenSpeed        = s.StolenSpeed        or 150
+s.HitboxSize         = s.HitboxSize         or 30
+s.FlashDistance      = s.FlashDistance      or 15
+
+-- Character references (refreshed on respawn)
+local character, humanoid, root
+
+local function refreshCharacter(newChar)
+    character = newChar
+    humanoid = newChar and newChar:WaitForChild("Humanoid", 8)
+    root     = newChar and newChar:WaitForChild("HumanoidRootPart", 8)
+end
+
+refreshCharacter(player.Character or player.CharacterAdded:Wait())
+player.CharacterAdded:Connect(refreshCharacter)
+
+-- ==================== GUI ====================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "MonstirxyyHubV4"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = gethui()
+
+-- Main Frame
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size = UDim2.new(0, 460, 0, 620)
+MainFrame.Position = UDim2.new(0.5, -230, 0.5, -310)
+MainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
+MainFrame.BorderSizePixel = 0
+MainFrame.Visible = true
+MainFrame.ZIndex = 10
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 12)
+
+-- Title Bar
+local TitleBar = Instance.new("Frame", MainFrame)
+TitleBar.Size = UDim2.new(1, 0, 0, 50)
+TitleBar.BackgroundColor3 = Color3.fromRGB(20, 20, 35)
+TitleBar.ZIndex = 11
+
+local titleLbl = Instance.new("TextLabel", TitleBar)
+titleLbl.Size = UDim2.new(0.8, 0, 1, 0)
+titleLbl.Position = UDim2.new(0.02, 0, 0, 0)
+titleLbl.BackgroundTransparency = 1
+titleLbl.Font = Enum.Font.GothamBlack
+titleLbl.Text = "MONSTIRXYY HUB V4 - GOD MODE"
+titleLbl.TextColor3 = Color3.fromRGB(0, 255, 255)
+titleLbl.TextSize = 24
+titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+
+local closeBtn = Instance.new("TextButton", TitleBar)
+closeBtn.Size = UDim2.new(0, 40, 0, 40)
+closeBtn.Position = UDim2.new(1, -50, 0, 5)
+closeBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Color3.new(1,1,1)
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 22
+closeBtn.ZIndex = 12
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0,8)
+
+closeBtn.MouseButton1Click:Connect(function()
+    ScreenGui:Destroy()
+end)
+
+-- Circle Menu Button
+local MenuBtn = Instance.new("TextButton", ScreenGui)
+MenuBtn.Size = UDim2.new(0, 70, 0, 70)
+MenuBtn.Position = UDim2.new(0, 20, 1, -90)
+MenuBtn.BackgroundColor3 = Color3.fromRGB(0, 220, 255)
+MenuBtn.Text = "M"
+MenuBtn.Font = Enum.Font.GothamBlack
+MenuBtn.TextColor3 = Color3.new(0,0,0)
+MenuBtn.TextSize = 32
+MenuBtn.ZIndex = 999
+Instance.new("UICorner", MenuBtn).CornerRadius = UDim.new(1,0)
+
+MenuBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = not MainFrame.Visible
+end)
+
+-- Scrolling Content
+local Content = Instance.new("ScrollingFrame", MainFrame)
+Content.Size = UDim2.new(1, -20, 1, -70)
+Content.Position = UDim2.new(0, 10, 0, 60)
+Content.BackgroundTransparency = 1
+Content.ScrollBarThickness = 6
+Content.ScrollBarImageColor3 = Color3.fromRGB(0, 200, 255)
+Content.CanvasSize = UDim2.new(0,0,0, 1100)  -- extra room for new stuff
+Content.ZIndex = 10
+
+local layout = Instance.new("UIListLayout", Content)
+layout.Padding = UDim.new(0, 12)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+
+-- Toggle function
+local function createToggle(name, default, callback)
+    local frame = Instance.new("Frame", Content)
+    frame.Size = UDim2.new(1, 0, 0, 45)
+    frame.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
+    frame.ZIndex = 10
+    Instance.new("UICorner", frame).CornerRadius = UDim.new(0,8)
+
+    local lbl = Instance.new("TextLabel", frame)
+    lbl.Size = UDim2.new(0.7, 0, 1, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = "  " .. name
+    lbl.TextColor3 = Color3.fromRGB(220, 220, 255)
+    lbl.Font = Enum.Font.GothamSemibold
+    lbl.TextSize = 18
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+
+    local btn = Instance.new("TextButton", frame)
+    btn.Size = UDim2.new(0, 80, 0, 30)
+    btn.Position = UDim2.new(1, -90, 0.5, -15)
+    btn.BackgroundColor3 = default and Color3.fromRGB(0, 200, 100) or Color3.fromRGB(100, 100, 100)
+    btn.Text = default and "ON" or "OFF"
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 16
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0,6)
+
+    local state = default
+    btn.MouseButton1Click:Connect(function()
+        state = not state
+        btn.BackgroundColor3 = state and Color3.fromRGB(0, 200, 100) or Color3.fromRGB(100, 100, 100)
+        btn.Text = state and "ON" or "OFF"
+        callback(state)
+    end)
+end
+
+-- Slider function
+local function createSlider(name, min, max, default, callback)
+    local frame = Instance.new("Frame", Content)
+    frame.Size = UDim2.new(1, 0, 0, 60)
+    frame.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
+    frame.ZIndex = 10
+    Instance.new("UICorner", frame).CornerRadius = UDim.new(0,8)
+
+    local label = Instance.new("TextLabel", frame)
+    label.Size = UDim2.new(1, 0, 0, 25)
+    label.BackgroundTransparency = 1
+    label.Text = name .. ": " .. default
+    label.TextColor3 = Color3.fromRGB(200, 255, 255)
+    label.Font = Enum.Font.GothamSemibold
+    label.TextSize = 16
+    label.ZIndex = 11
+
+    local bar = Instance.new("Frame", frame)
+    bar.Size = UDim2.new(0.9, 0, 0, 12)
+    bar.Position = UDim2.new(0.05, 0, 0, 35)
+    bar.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
+    bar.ZIndex = 11
+    Instance.new("UICorner", bar).CornerRadius = UDim.new(1,0)
+
+    local fill = Instance.new("Frame", bar)
+    fill.Size = UDim2.new((default - min) / (max - min), 0, 1, 0)
+    fill.BackgroundColor3 = Color3.fromRGB(0, 180, 255)
+    fill.ZIndex = 12
+    Instance.new("UICorner", fill).CornerRadius = UDim.new(1,0)
+
+    local dragging = false
+
+    bar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+        end
+    end)
+
+    bar.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local pos = input.Position.X
+            local rel = math.clamp((pos - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+            local val = math.floor(min + (max - min) * rel)
+            fill.Size = UDim2.new(rel, 0, 1, 0)
+            label.Text = name .. ": " .. val
+            callback(val)
+        end
+    end)
+
+    fill.Size = UDim2.new((default - min) / (max - min), 0, 1, 0)
+    label.Text = name .. ": " .. default
+end
+
+-- ==================== CREATE CONTROLS ====================
+
+createToggle("Normal Walkspeed", s.SpeedEnabled, function(v) s.SpeedEnabled = v end)
+createSlider("Walkspeed Val", 16, 500, s.BaseSpeed, function(v) s.BaseSpeed = v end)
+
+createToggle("Hold Brainrot Speed", s.StolenSpeedEnabled, function(v) s.StolenSpeedEnabled = v end)
+createSlider("Brainrot Speed Val", 16, 500, s.StolenSpeed, function(v) s.StolenSpeed = v end)
+
+createToggle("Infinite Instant Spin", s.SpinEnabled, function(v) s.SpinEnabled = v end)
+createToggle("Accurate Spin Push", s.SpinPush, function(v) s.SpinPush = v end)
+
+createToggle("OP Auto Bat", s.AutoBat, function(v) s.AutoBat = v end)
+createSlider("Bat Hitbox Size", 10, 100, s.HitboxSize, function(v) s.HitboxSize = v end)
+
+createToggle("Flash Step (Q)", s.FlashStepActive, function(v) s.FlashStepActive = v end)
+createSlider("Flash Distance", 5, 100, s.FlashDistance, function(v) s.FlashDistance = v end)
+
+-- ── NEW AUTO PLAY SECTION ──
+createToggle("Auto Play (Fly → Grab → Return)", s.AutoPlayFarm, function(v) s.AutoPlayFarm = v end)
+createSlider("Fly Speed (Auto Play)", 50, 200, s.FlySpeed, function(v) s.FlySpeed = v end)
+
+local setBaseBtn = Instance.new("TextButton", Content)
+setBaseBtn.Size = UDim2.new(1, 0, 0, 45)
+setBaseBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
+setBaseBtn.Text = "Set Current Position as Base"
+setBaseBtn.TextColor3 = Color3.new(1,1,1)
+setBaseBtn.Font = Enum.Font.GothamBold
+setBaseBtn.TextSize = 18
+setBaseBtn.ZIndex = 10
+Instance.new("UICorner", setBaseBtn).CornerRadius = UDim.new(0,8)
+
+setBaseBtn.MouseButton1Click:Connect(function()
+    if root then
+        s.BasePosition = root.Position
+        print("[AutoFarm] Base position saved at current location")
+    end
+end)
+
+-- ==================== HELPER FUNCTIONS ====================
+
+local function hasBrainrot(char)
+    if not char then return false end
+    local patterns = {"brainrot", "sammy", "steal"}
+    for _, item in ipairs(char:GetChildren()) do
+        if item:IsA("Tool") then
+            for _, pat in ipairs(patterns) do
+                if string.find(item.Name:lower(), pat) then return true end
+            end
+        end
+    end
+    return false
+end
+
+local function findNearestBrainrotPlayer()
+    local closest, minDist = nil, 9999
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= player and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+            local tRoot = plr.Character.HumanoidRootPart
+            if hasBrainrot(plr.Character) then
+                local dist = (root.Position - tRoot.Position).Magnitude
+                if dist < minDist and dist < 250 then
+                    minDist = dist
+                    closest = tRoot
+                end
+            end
+        end
+    end
+    return closest
+end
+
+local function getReturnPosition()
+    if s.BasePosition then return s.BasePosition end
+
+    -- Fallback: try to find any obvious delivery point (adjust names per game)
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj.Name:lower():find("delivery") or obj.Name:lower():find("base") or obj.Name:lower():find("drop") then
+            if obj:IsA("BasePart") or obj:IsA("Model") then
+                return obj.Position + Vector3.new(0, 8, 0)
+            end
+        end
+    end
+    return root.Position + Vector3.new(0, 20, 0)  -- emergency fallback
+end
+
+-- ==================== AUTO PLAY FARM LOOP ====================
+task.spawn(function()
+    while true do
+        task.wait(0.6)
+
+        if not s.AutoPlayFarm or not root or not humanoid or humanoid.Health <= 0 then
+            continue
+        end
+
+        local targetRoot = findNearestBrainrotPlayer()
+        if targetRoot then
+            -- Fly to target
+            local distance = (root.Position - targetRoot.Position).Magnitude
+            local time = distance / s.FlySpeed
+            local goal = {CFrame = targetRoot.CFrame * CFrame.new(0, 4, -4)}
+            local tween = TweenService:Create(root, TweenInfo.new(time, Enum.EasingStyle.Linear), goal)
+            tween:Play()
+            tween.Completed:Wait()
+
+            -- Attempt grab
+            local tool = character:FindFirstChildOfClass("Tool")
+            if tool then tool:Activate() end
+            task.wait(0.1)
+            for i = 1, 25 do
+                if tool and tool:FindFirstChild("Handle") then
+                    firetouchinterest(tool.Handle, targetRoot, 0)
+                    firetouchinterest(tool.Handle, targetRoot, 1)
+                end
+                task.wait(0.04)
+            end
+
+            -- Fly back to base
+            local basePos = getReturnPosition()
+            local returnDist = (root.Position - basePos).Magnitude
+            local returnTime = returnDist / (s.FlySpeed * 0.9)
+            local returnTween = TweenService:Create(root, TweenInfo.new(returnTime, Enum.EasingStyle.Linear), {
+                CFrame = CFrame.new(basePos) + Vector3.new(0, 12, 0)
+            })
+            returnTween:Play()
+            returnTween.Completed:Wait()
+        end
+    end
+end)
+
+-- ==================== FLASH STEP (keep improved version) ====================
+local function doFlashStep()
+    if not root or not s.FlashStepActive then return end
+
+    local cam = workspace.CurrentCamera
+    local look = cam.CFrame.LookVector * Vector3.new(1,0,1)
+    if look.Magnitude < 0.01 then look = root.CFrame.LookVector end
+    look = look.Unit
+
+    local dist = s.FlashDistance
+    local holding = hasBrainrot(character)
+    local finalDist = holding and math.max(dist / 2, 5) or math.max(dist, 5)
+
+    local target = root.CFrame + (look * finalDist)
+    TweenService:Create(root, TweenInfo.new(0.08, Enum.EasingStyle.Linear), {CFrame = target}):Play()
+end
+
+UserInputService.InputBegan:Connect(function(input, gpe)
+    if gpe then return end
+    if input.KeyCode == Enum.KeyCode.Q then
+        doFlashStep()
+    end
+end)
+
+-- ==================== MAIN LOOP ====================
+RunService.Heartbeat:Connect(function()
+    if not root or not humanoid then return end
+
+    local holding = hasBrainrot(character)
+
+    if s.StolenSpeedEnabled and holding then
+        humanoid.WalkSpeed = s.StolenSpeed
+    elseif s.SpeedEnabled then
+        humanoid.WalkSpeed = s.BaseSpeed
+    else
+        humanoid.WalkSpeed = 16
+    end
+
+    if s.SpinEnabled then
+        humanoid.AutoRotate = false
+        root.AssemblyAngularVelocity = Vector3.new(0, 180, 0)
+
+        if s.SpinPush then
+            local tool = character:FindFirstChildOfClass("Tool")
+            if tool and tool:FindFirstChild("Handle") then
+                for _, plr in Players:GetPlayers() do
+                    if plr ~= player and plr.Character then
+                        local t = plr.Character:FindFirstChild("HumanoidRootPart")
+                        if t and (root.Position - t.Position).Magnitude < 12 then
+                            for _ = 1, 15 do
+                                firetouchinterest(tool.Handle, t, 0)
+                                firetouchinterest(tool.Handle, t, 1)
+                            end
+                            local dir = (t.Position - root.Position).Unit
+                            t.AssemblyLinearVelocity = dir * 100 + Vector3.new(0, 30, 0)
+                        end
+                    end
+                end
+            end
+        end
+    else
+        humanoid.AutoRotate = true
+    end
+
+    if s.AutoBat then
+        local tool = character:FindFirstChildOfClass("Tool")
+        if tool and string.find(tool.Name:lower(), "bat") then
+            tool:Activate()
+            for _, plr in Players:GetPlayers() do
+                if plr ~= player and plr.Character then
+                    local t = plr.Character:FindFirstChild("HumanoidRootPart")
+                    if t and (root.Position - t.Position).Magnitude <= s.HitboxSize then
+                        local h = tool.Handle or tool:FindFirstChildWhichIsA("BasePart")
+                        if h then
+                            firetouchinterest(h, t, 0)
+                            firetouchinterest(h, t, 1)
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
+print("MonstirxyyHub V4 loaded - full UI with Auto Play Farm")
